@@ -66,6 +66,7 @@ async def test_connection() -> dict:
                 },
                 json={
                     "model": model,
+                    "max_tokens": 100,
                     "messages": [
                         {"role": "user", "content": "What is 2+2? Reply with only the number."}
                     ],

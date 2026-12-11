@@ -153,13 +153,13 @@
 - [x] Add OpenRouter configuration from the project-root `.env`.
 - [x] Configure the model through `OPENROUTER_MODEL`.
 - [x] Add a small backend AI endpoint or test-only helper for connectivity.
-- [ ] Test connectivity with a simple `2+2` prompt. Blocked: no API key was provided.
+- [x] Test connectivity with a simple `2+2` prompt.
 - [x] Surface configuration and upstream errors clearly.
 
 **Tests**
 - [x] Test missing API-key configuration.
 - [x] Test a successful mocked OpenRouter response.
-- [ ] Test a live `2+2` call only with a valid key. Blocked: no API key was provided.
+- [x] Test a live `2+2` call with the valid key.
 - [x] Test invalid model and upstream failures.
 
 **Success criteria**
