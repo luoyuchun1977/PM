@@ -128,17 +128,17 @@
 
 ## Part 7: Frontend and backend integration
 
-- [ ] Replace demo in-memory board state with API-loaded board state.
-- [ ] Persist renames and card operations through backend routes.
-- [ ] Add loading and error states only where required for reliable UX.
-- [ ] Refresh board state after successful mutations.
-- [ ] Keep drag/drop behavior and the existing visual design.
+- [x] Replace demo in-memory board state with API-loaded board state.
+- [x] Persist renames and card operations through backend routes.
+- [x] Add loading and error states only where required for reliable UX.
+- [x] Refresh board state after successful mutations.
+- [x] Keep drag/drop behavior and the existing visual design.
 
 **Tests**
-- Unit test API state transitions and UI refresh behavior.
-- Integration test frontend calls against FastAPI.
-- End-to-end test sign-in, load, rename, add, edit, move, delete, logout, and reload.
-- Verify data persists after a browser reload and container restart.
+- [x] Unit test API state transitions and UI refresh behavior.
+- [x] Integration test frontend calls against FastAPI.
+- [x] End-to-end test sign-in, load, rename, add, edit, move, delete, logout, and reload.
+- [x] Verify data persists after a browser reload and container restart.
 
 **Success criteria**
 - The board is fully persistent.
