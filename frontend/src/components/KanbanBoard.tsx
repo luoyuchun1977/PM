@@ -15,6 +15,7 @@ import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { moveCard, type BoardData } from "@/lib/kanban";
 import * as boardApi from "@/lib/board-api";
+import { ChatSidebar } from "@/components/ChatSidebar";
 
 type KanbanBoardProps = {
   onSignOut?: () => void;
@@ -165,13 +166,14 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
         ) : null}
 
         {!loading && !error ? (
-          <DndContext
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <DndContext
           sensors={sensors}
           collisionDetection={closestCorners}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
-          >
-            <section className="grid gap-6 lg:grid-cols-5">
+            >
+            <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
               {board.columns.map((column) => (
                 <KanbanColumn
                   key={column.id}
@@ -192,7 +194,9 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
                 </div>
               ) : null}
             </DragOverlay>
-          </DndContext>
+            </DndContext>
+            <ChatSidebar onBoardUpdate={setBoard} />
+          </div>
         ) : null}
       </main>
     </div>

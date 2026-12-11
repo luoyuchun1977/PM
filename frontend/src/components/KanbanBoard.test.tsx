@@ -5,6 +5,7 @@ import { initialData } from "@/lib/kanban";
 
 vi.mock("@/lib/board-api", () => ({
   getBoard: vi.fn(async () => initialData),
+  sendChatMessage: vi.fn(async () => ({ reply: "No changes.", actions: [], board: initialData })),
   renameColumn: vi.fn(async () => initialData),
   createCard: vi.fn(async (_columnId: string, title: string, details: string) => ({
     columns: initialData.columns.map((column, index) =>

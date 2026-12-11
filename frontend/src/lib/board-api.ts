@@ -79,3 +79,30 @@ export const moveCardApi = async (
   if (!response.ok) throw new Error("Unable to move the card.");
   return response.json();
 };
+
+export type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+export type ChatResponse = {
+  reply: string;
+  actions: unknown[];
+  board: BoardData;
+};
+
+export const sendChatMessage = async (
+  question: string,
+  history: ChatMessage[]
+): Promise<ChatResponse> => {
+  const response = await fetch("/api/ai/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, history }),
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.detail || "Unable to reach the AI.");
+  }
+  return response.json();
+};

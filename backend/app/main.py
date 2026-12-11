@@ -6,8 +6,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from pydantic import ValidationError
 
 from app.database import get_connection, initialize_database, utc_now
+from app.openrouter import chat_completion, test_connection
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -26,6 +28,25 @@ class MoveCardRequest(BaseModel):
     position: int = Field(ge=0)
 
 
+class ChatMessage(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=1)
+    history: list[ChatMessage] = Field(default_factory=list)
+
+
+class ChatAction(BaseModel):
+    type: str
+    card_id: str | None = None
+    column_id: str | None = None
+    title: str | None = None
+    details: str | None = None
+    position: int | None = Field(default=None, ge=0)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     initialize_database()
@@ -37,6 +58,85 @@ app = FastAPI(title="Project Management MVP", lifespan=lifespan)
 @app.get("/api/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.post("/api/ai/test")
+async def ai_test() -> dict:
+    return await test_connection()
+
+
+@app.post("/api/ai/chat")
+async def ai_chat(request: ChatRequest) -> dict:
+    board = get_board("user")
+    history = [message.model_dump() for message in request.history]
+    response = await chat_completion(request.question, history, board)
+
+    try:
+        actions = [ChatAction.model_validate(action) for action in response["actions"]]
+    except ValidationError as error:
+        raise HTTPException(status_code=502, detail="OpenRouter returned invalid board actions.") from error
+
+    supported_types = {
+        "create_card",
+        "edit_card",
+        "move_card",
+        "delete_card",
+        "rename_column",
+    }
+    for action in actions:
+        if action.type not in supported_types:
+            raise HTTPException(status_code=502, detail=f"Unsupported AI action: {action.type}")
+
+        try:
+            if action.type == "create_card":
+                if not action.column_id or not action.title:
+                    raise HTTPException(status_code=502, detail="create_card requires column_id and title.")
+                await create_card(
+                    "user",
+                    action.column_id,
+                    CardRequest(title=action.title, details=action.details or ""),
+                )
+            elif action.type == "edit_card":
+                if not action.card_id or not action.title:
+                    raise HTTPException(status_code=502, detail="edit_card requires card_id and title.")
+                await edit_card(
+                    "user",
+                    action.card_id,
+                    CardRequest(title=action.title, details=action.details or ""),
+                )
+            elif action.type == "move_card":
+                if not action.card_id or not action.column_id or action.position is None:
+                    raise HTTPException(
+                        status_code=502,
+                        detail="move_card requires card_id, column_id, and position.",
+                    )
+                await move_card(
+                    "user",
+                    action.card_id,
+                    MoveCardRequest(column_id=action.column_id, position=action.position),
+                )
+            elif action.type == "delete_card":
+                if not action.card_id:
+                    raise HTTPException(status_code=502, detail="delete_card requires card_id.")
+                await delete_card("user", action.card_id)
+            elif action.type == "rename_column":
+                if not action.column_id or not action.title:
+                    raise HTTPException(status_code=502, detail="rename_column requires column_id and title.")
+                await rename_column(
+                    "user",
+                    action.column_id,
+                    RenameColumnRequest(title=action.title),
+                )
+        except HTTPException as error:
+            if error.status_code == 404:
+                raise HTTPException(status_code=502, detail=f"AI action referenced an unknown board item: {action.type}") from error
+            raise
+
+    return {
+        "reply": response["reply"],
+        "actions": [action.model_dump() for action in actions],
+        "board": get_board("user"),
+    }
 
 
 def get_board(username: str) -> dict:

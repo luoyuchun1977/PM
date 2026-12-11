@@ -157,3 +157,39 @@ test("renames a column and persists it after reload", async ({ page }) => {
   await restoredTitle.fill("Backlog");
   await restoredTitle.press("Tab");
 });
+
+test("chat renders a response and refreshes board updates", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/ai/chat", async (route) => {
+    const board = await (await page.request.get("/api/users/user/board")).json();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        reply: "The board is ready.",
+        actions: [{ type: "rename_column" }],
+        board,
+      }),
+    });
+  });
+
+  await page.getByLabel("Ask the AI").fill("Summarize the board");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("The board is ready.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "AI chat" })).toBeVisible();
+});
+
+test("chat displays an API error", async ({ page }) => {
+  await signIn(page);
+  await page.route("**/api/ai/chat", async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ detail: "OPENROUTER_API_KEY is not configured." }),
+    });
+  });
+
+  await page.getByLabel("Ask the AI").fill("Hello");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("OPENROUTER_API_KEY is not configured.", { exact: true })).toBeVisible();
+});

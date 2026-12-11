@@ -150,17 +150,17 @@
 
 ## Part 8: OpenRouter connectivity
 
-- [ ] Add OpenRouter configuration from the project-root `.env`.
-- [ ] Configure the model through `OPENROUTER_MODEL`.
-- [ ] Add a small backend AI endpoint or test-only helper for connectivity.
-- [ ] Test connectivity with a simple `2+2` prompt.
-- [ ] Surface configuration and upstream errors clearly.
+- [x] Add OpenRouter configuration from the project-root `.env`.
+- [x] Configure the model through `OPENROUTER_MODEL`.
+- [x] Add a small backend AI endpoint or test-only helper for connectivity.
+- [ ] Test connectivity with a simple `2+2` prompt. Blocked: no API key was provided.
+- [x] Surface configuration and upstream errors clearly.
 
 **Tests**
-- Test missing API-key configuration.
-- Test a successful mocked OpenRouter response.
-- Test a live `2+2` call only with a valid key.
-- Test invalid model and upstream failures.
+- [x] Test missing API-key configuration.
+- [x] Test a successful mocked OpenRouter response.
+- [ ] Test a live `2+2` call only with a valid key. Blocked: no API key was provided.
+- [x] Test invalid model and upstream failures.
 
 **Success criteria**
 - The backend can make an OpenRouter chat completion call.
@@ -171,44 +171,44 @@
 
 ## Part 9: Board-aware structured AI updates
 
-- [ ] Send the current board JSON, user question, and conversation history with every AI chat request.
-- [ ] Request a structured response containing a text reply and optional board updates.
-- [ ] Validate and apply only supported card and column operations.
-- [ ] Persist accepted updates through the same backend board mutations.
-- [ ] Keep conversation history scoped to the signed-in user and current MVP session.
+- [x] Send the current board JSON, user question, and conversation history with every AI chat request.
+- [x] Request a structured response containing a text reply and optional board updates.
+- [x] Validate and apply only supported card and column operations.
+- [x] Persist accepted updates through the same backend board mutations.
+- [x] Keep conversation history scoped to the signed-in user and current MVP session.
 
 **Tests**
-- Test structured-output parsing.
-- Test create, edit, move, and multi-card update actions.
-- Test ignored or invalid board operations.
-- Test conversation history and current board context.
-- Test AI responses that contain no board update.
+- [x] Test structured-output parsing.
+- [x] Test create, edit, move, and multi-card update actions.
+- [x] Test ignored or invalid board operations.
+- [x] Test conversation history and current board context.
+- [x] Test AI responses that contain no board update.
 
 **Success criteria**
-- The AI always receives the current board and conversation context.
-- The structured response is validated before database changes.
-- Board mutations are persisted and returned consistently.
-- Invalid or unsupported updates do not corrupt the board.
+- [x] The AI always receives the current board and conversation context.
+- [x] The structured response is validated before database changes.
+- [x] Board mutations are persisted and returned consistently.
+- [x] Invalid or unsupported updates do not corrupt the board.
 
 ---
 
 ## Part 10: AI chat sidebar
 
-- [ ] Add a sidebar chat widget matching the existing color scheme.
-- [ ] Support user messages and assistant responses.
-- [ ] Display loading and error states.
-- [ ] Refresh or update the Kanban board automatically when the AI returns board changes.
-- [ ] Keep the sidebar usable alongside drag/drop and card editing.
+- [x] Add a sidebar chat widget matching the existing color scheme.
+- [x] Support user messages and assistant responses.
+- [x] Display loading and error states.
+- [x] Refresh or update the Kanban board automatically when the AI returns board changes.
+- [x] Keep the sidebar usable alongside drag/drop and card editing.
 
 **Tests**
-- Test message submission and response rendering.
-- Test sidebar errors and loading states.
-- Test an AI board update followed by a frontend board refresh.
-- Test multi-card updates from chat.
-- Run desktop Playwright flows for chat and board interaction.
+- [x] Test message submission and response rendering.
+- [x] Test sidebar errors and loading states.
+- [x] Test an AI board update followed by a frontend board refresh.
+- [x] Test multi-card updates from chat.
+- [x] Run desktop Playwright flows for chat and board interaction.
 
 **Success criteria**
-- The user can hold a full chat conversation in the sidebar.
-- The AI can create, edit, move, or delete cards only through validated structured actions.
-- The board refreshes automatically after accepted AI updates.
-- End-to-end tests pass in the Docker app.
+- [x] The user can hold a full chat conversation in the sidebar.
+- [x] The AI can create, edit, move, or delete cards only through validated structured actions.
+- [x] The board refreshes automatically after accepted AI updates.
+- [x] End-to-end tests pass in the Docker app.
