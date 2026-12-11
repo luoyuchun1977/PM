@@ -88,6 +88,42 @@ test("moves a card between columns", async ({ page }) => {
   await page.reload();
 });
 
+test("accepts a card dragged into Discovery", async ({ page }) => {
+  await signIn(page);
+  await page.request.post("/api/users/user/cards/card-1/move", {
+    data: { column_id: "col-backlog", position: 0 },
+  });
+  await page.reload();
+
+  const card = page.getByTestId("card-card-1");
+  const targetColumn = page.getByTestId("column-col-discovery");
+  const cardBox = await card.boundingBox();
+  const columnBox = await targetColumn.boundingBox();
+  if (!cardBox || !columnBox) {
+    throw new Error("Unable to resolve Discovery drag coordinates.");
+  }
+
+  await page.mouse.move(
+    cardBox.x + cardBox.width / 2,
+    cardBox.y + cardBox.height / 2
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    columnBox.x + columnBox.width / 2,
+    columnBox.y + 120,
+    { steps: 12 }
+  );
+  await page.mouse.up();
+
+  await expect(targetColumn.getByTestId("card-card-1")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("column-col-discovery").getByTestId("card-card-1")).toBeVisible();
+
+  await page.request.post("/api/users/user/cards/card-1/move", {
+    data: { column_id: "col-backlog", position: 0 },
+  });
+});
+
 test("edits a card and persists it after reload", async ({ page }) => {
   await signIn(page);
   const card = page.getByTestId("card-card-1");
