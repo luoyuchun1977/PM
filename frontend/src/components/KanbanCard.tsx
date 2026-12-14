@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
@@ -14,10 +14,11 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState(card.title);
   const [details, setDetails] = useState(card.details);
-  useEffect(() => {
+  const startEditing = () => {
     setTitle(card.title);
     setDetails(card.details);
-  }, [card.title, card.details]);
+    setIsEditing(true);
+  };
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: card.id });
 
@@ -78,7 +79,7 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
               </p>
             </div>
             <div className="flex flex-col items-end gap-1">
-              <button type="button" onClick={() => setIsEditing(true)} className="text-xs font-semibold text-[var(--primary-blue)]" aria-label={`Edit ${card.title}`}>
+              <button type="button" onClick={startEditing} className="text-xs font-semibold text-[var(--primary-blue)]" aria-label={`Edit ${card.title}`}>
                 Edit
               </button>
               <button
