@@ -4,6 +4,7 @@ import {
   createSession,
   isAuthenticated,
   signIn,
+  subscribe,
 } from "@/lib/auth";
 
 describe("auth", () => {
@@ -23,5 +24,15 @@ describe("auth", () => {
 
     clearSession();
     expect(isAuthenticated()).toBe(false);
+  });
+
+  it("notifies subscribers when the session changes", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribe(listener);
+    createSession();
+    clearSession();
+    unsubscribe();
+    createSession();
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });

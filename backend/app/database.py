@@ -1,6 +1,9 @@
 import os
 import sqlite3
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -8,23 +11,50 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DATABASE_PATH = BASE_DIR / "data" / "pm.db"
 DATABASE_PATH = Path(os.getenv("PM_DATABASE_PATH", DEFAULT_DATABASE_PATH))
 
+DEMO_COLUMNS = [
+    ("backlog", "Backlog"),
+    ("discovery", "Discovery"),
+    ("progress", "In Progress"),
+    ("review", "Review"),
+    ("done", "Done"),
+]
 
-def get_connection() -> sqlite3.Connection:
+DEMO_CARDS = [
+    ("backlog", "Align roadmap themes", "Draft quarterly themes with impact statements and metrics."),
+    ("backlog", "Gather customer signals", "Review support tags, sales notes, and churn feedback."),
+    ("discovery", "Prototype analytics view", "Sketch initial dashboard layout and key drill-downs."),
+    ("progress", "Refine status language", "Standardize column labels and tone across the board."),
+    ("progress", "Design card layout", "Add hierarchy and spacing for scanning dense lists."),
+    ("review", "QA micro-interactions", "Verify hover, focus, and loading states."),
+    ("done", "Ship marketing page", "Final copy approved and asset pack delivered."),
+    ("done", "Close onboarding sprint", "Document release notes and share internally."),
+]
+
+
+@contextmanager
+def transaction() -> Iterator[sqlite3.Connection]:
+    """Open a connection, commit on success, roll back on error, always close."""
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DATABASE_PATH)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
-    return connection
+    try:
+        with connection:
+            yield connection
+    finally:
+        connection.close()
 
 
 def utc_now() -> str:
-    from datetime import datetime, timezone
-
     return datetime.now(timezone.utc).isoformat()
 
 
+def new_id(prefix: str) -> str:
+    return f"{prefix}-{uuid.uuid4().hex}"
+
+
 def initialize_database() -> None:
-    with get_connection() as connection:
+    with transaction() as connection:
         connection.executescript(
             """
             CREATE TABLE IF NOT EXISTS users (
@@ -67,27 +97,25 @@ def initialize_database() -> None:
             );
             """
         )
-        seed_demo_board(connection)
+        seed_demo_board(connection, "user")
 
 
-def seed_demo_board(connection: sqlite3.Connection) -> None:
+def seed_demo_board(connection: sqlite3.Connection, username: str) -> None:
+    """Create the user and their demo board if missing. IDs are unique per board."""
     now = utc_now()
     user = connection.execute(
-        "SELECT id FROM users WHERE username = 'user'"
+        "SELECT id FROM users WHERE username = ?", (username,)
     ).fetchone()
-    if not user:
+    if user:
+        user_id = user["id"]
+    else:
         user_id = str(uuid.uuid4())
         connection.execute(
-            "INSERT INTO users (id, username, created_at, updated_at) VALUES (?, 'user', ?, ?)",
-            (user_id, now, now),
+            "INSERT INTO users (id, username, created_at, updated_at) VALUES (?, ?, ?, ?)",
+            (user_id, username, now, now),
         )
-    else:
-        user_id = user["id"]
 
-    board = connection.execute(
-        "SELECT id FROM boards WHERE user_id = ?", (user_id,)
-    ).fetchone()
-    if board:
+    if connection.execute("SELECT 1 FROM boards WHERE user_id = ?", (user_id,)).fetchone():
         return
 
     board_id = str(uuid.uuid4())
@@ -96,35 +124,18 @@ def seed_demo_board(connection: sqlite3.Connection) -> None:
         (board_id, user_id, now, now),
     )
 
-    columns = [
-        ("col-backlog", "backlog", "Backlog", 0),
-        ("col-discovery", "discovery", "Discovery", 1),
-        ("col-progress", "progress", "In Progress", 2),
-        ("col-review", "review", "Review", 3),
-        ("col-done", "done", "Done", 4),
-    ]
-    for column_id, role, title, position in columns:
+    column_ids = {}
+    for position, (role, title) in enumerate(DEMO_COLUMNS):
+        column_ids[role] = new_id("col")
         connection.execute(
             "INSERT INTO columns (id, board_id, role, title, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (column_id, board_id, role, title, position, now, now),
+            (column_ids[role], board_id, role, title, position, now, now),
         )
 
-    cards = [
-        ("card-1", "col-backlog", "Align roadmap themes", "Draft quarterly themes with impact statements and metrics."),
-        ("card-2", "col-backlog", "Gather customer signals", "Review support tags, sales notes, and churn feedback."),
-        ("card-3", "col-discovery", "Prototype analytics view", "Sketch initial dashboard layout and key drill-downs."),
-        ("card-4", "col-progress", "Refine status language", "Standardize column labels and tone across the board."),
-        ("card-5", "col-progress", "Design card layout", "Add hierarchy and spacing for scanning dense lists."),
-        ("card-6", "col-review", "QA micro-interactions", "Verify hover, focus, and loading states."),
-        ("card-7", "col-done", "Ship marketing page", "Final copy approved and asset pack delivered."),
-        ("card-8", "col-done", "Close onboarding sprint", "Document release notes and share internally."),
-    ]
-    for card_id, column_id, title, details in cards:
-        position = connection.execute(
-            "SELECT COALESCE(MAX(position), -1) + 1 FROM cards WHERE column_id = ?",
-            (column_id,),
-        ).fetchone()[0]
+    positions = {role: 0 for role in column_ids}
+    for role, title, details in DEMO_CARDS:
         connection.execute(
             "INSERT INTO cards (id, board_id, column_id, title, details, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (card_id, board_id, column_id, title, details, position, now, now),
+            (new_id("card"), board_id, column_ids[role], title, details, positions[role], now, now),
         )
+        positions[role] += 1

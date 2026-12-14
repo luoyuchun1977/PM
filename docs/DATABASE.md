@@ -23,9 +23,11 @@ The detailed proposed structure is in [database-schema.json](./database-schema.j
 - Card movement updates `column_id` and both source and target positions.
 - Card and column positions are integer values starting at zero.
 - Timestamps are UTC ISO-8601 strings.
+- Column and card IDs are generated per board (`col-<uuid>`, `card-<uuid>`), so every user's seeded board has its own IDs. Code refers to fixed columns by `role`, never by a literal ID.
+- Reordering (move, delete) rewrites a column's positions with `place_cards` in `backend/app/services/board.py`: cards first move to unique negative positions, then to 0..n-1, so `UNIQUE(column_id, position)` is never violated mid-update.
 
 ## Initialization
 
-For the MVP, the backend will create tables and seed the demo user, board, five columns, and existing demo cards if the database does not exist or those rows are missing.
+The backend creates the tables and seeds the demo user, board, five columns and demo cards when the database does not exist or those rows are missing (`seed_demo_board(connection, username)`).
 
-Data mutations should use SQLite transactions so card moves and API updates cannot leave partial state.
+Each API request runs in one SQLite transaction (`transaction()` in `backend/app/database.py`), and a batch of AI actions runs in a single transaction, so a failure rolls back the whole change.

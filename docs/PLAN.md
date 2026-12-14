@@ -32,7 +32,7 @@
 - [x] Add a FastAPI health-endpoint test.
 - [x] Build the Docker image.
 - [x] Start the local server and call both `/api/health` and `/`.
-- [ ] Stop the container using the platform script.
+- [x] Stop the container using the platform script.
 
 **Success criteria**
 - The app starts locally through Docker.
@@ -77,7 +77,7 @@
 - [x] Test logout and subsequent access protection.
 
 **Success criteria**
-- An anonymous request cannot view the board.
+- An anonymous request cannot view the board in the UI. Known MVP limit: sign-in is client-side only and the `/api` routes are unauthenticated (see docs/code_review.md, M1).
 - `user` / `password` signs in successfully.
 - Invalid credentials remain on the sign-in experience.
 - Sign-out removes access and permits a clean re-login.

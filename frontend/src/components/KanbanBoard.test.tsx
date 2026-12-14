@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import { initialData } from "@/lib/kanban";
+import * as boardApi from "@/lib/board-api";
 
 vi.mock("@/lib/board-api", () => ({
   getBoard: vi.fn(async () => initialData),
@@ -83,5 +84,17 @@ describe("KanbanBoard", () => {
     await userEvent.type(titleInput, "Updated roadmap");
     await userEvent.click(within(card).getByRole("button", { name: "Save" }));
     expect(within(card).getByText("Align roadmap themes")).toBeInTheDocument();
+  });
+
+  it("keeps the board and reloads it when a change fails", async () => {
+    vi.mocked(boardApi.renameColumn).mockRejectedValueOnce(new Error("422"));
+    render(<KanbanBoard />);
+    const column = await getFirstColumn();
+    await userEvent.clear(within(column).getByLabelText("Column title"));
+    await userEvent.tab();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Unable to rename the column.");
+    expect(await within(column).findByDisplayValue("Backlog")).toBeInTheDocument();
+    expect(screen.getAllByTestId(/column-/i)).toHaveLength(5);
   });
 });

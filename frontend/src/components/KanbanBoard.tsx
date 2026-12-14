@@ -25,14 +25,29 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
   const [board, setBoard] = useState<BoardData>({ columns: [], cards: {} });
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     boardApi.getBoard()
       .then(setBoard)
-      .catch((reason) => setError(reason instanceof Error ? reason.message : "Unable to load the board."))
+      .catch(() => setLoadError("Unable to load the board."))
       .finally(() => setLoading(false));
   }, []);
+
+  // Apply a board mutation. On failure, show the message and reload the
+  // server's board so the UI drops any optimistic or unsaved local change.
+  const mutate = (request: Promise<BoardData>, message: string) =>
+    request
+      .then((next) => {
+        setBoard(next);
+        setError("");
+      })
+      .catch(() => {
+        setError(message);
+        return boardApi.getBoard().then(setBoard);
+      })
+      .catch(() => setError("Unable to refresh the board."));
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -65,9 +80,10 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
     );
     if (!targetColumn) return;
     const position = targetColumn.cardIds.indexOf(active.id as string);
-    boardApi.moveCardApi(active.id as string, targetColumn.id, position)
-      .then(setBoard)
-      .catch(() => boardApi.getBoard().then(setBoard).catch(() => setError("Unable to refresh the board.")));
+    mutate(
+      boardApi.moveCardApi(active.id as string, targetColumn.id, position),
+      "Unable to move the card."
+    );
   };
 
   const handleRenameColumn = (columnId: string, title: string) => {
@@ -79,29 +95,17 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
     }));
   };
 
-  const handleRenameColumnBlur = (columnId: string, title: string) => {
-    boardApi.renameColumn(columnId, title)
-      .then(setBoard)
-      .catch(() => setError("Unable to rename the column."));
-  };
+  const handleRenameColumnBlur = (columnId: string, title: string) =>
+    mutate(boardApi.renameColumn(columnId, title), "Unable to rename the column.");
 
-  const handleAddCard = (columnId: string, title: string, details: string) => {
-    boardApi.createCard(columnId, title, details)
-      .then(setBoard)
-      .catch(() => setError("Unable to create the card."));
-  };
+  const handleAddCard = (columnId: string, title: string, details: string) =>
+    mutate(boardApi.createCard(columnId, title, details), "Unable to create the card.");
 
-  const handleDeleteCard = (columnId: string, cardId: string) => {
-    boardApi.deleteCard(cardId)
-      .then(setBoard)
-      .catch(() => setError("Unable to delete the card."));
-  };
+  const handleDeleteCard = (columnId: string, cardId: string) =>
+    mutate(boardApi.deleteCard(cardId), "Unable to delete the card.");
 
-  const handleEditCard = (cardId: string, title: string, details: string) => {
-    boardApi.editCard(cardId, title, details)
-      .then(setBoard)
-      .catch(() => setError("Unable to edit the card."));
-  };
+  const handleEditCard = (cardId: string, title: string, details: string) =>
+    mutate(boardApi.editCard(cardId, title, details), "Unable to edit the card.");
 
   const activeCard = activeCardId ? cardsById[activeCardId] : null;
 
@@ -161,11 +165,11 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
         {loading ? (
           <p className="text-sm font-semibold text-[var(--gray-text)]">Loading board...</p>
         ) : null}
-        {error ? (
-          <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>
+        {loadError || error ? (
+          <p role="alert" className="text-sm font-semibold text-red-700">{loadError || error}</p>
         ) : null}
 
-        {!loading && !error ? (
+        {!loading && !loadError ? (
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
             <DndContext
           sensors={sensors}

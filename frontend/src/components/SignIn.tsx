@@ -3,11 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { createSession, signIn } from "@/lib/auth";
 
-type SignInProps = {
-  onSignIn: () => void;
-};
-
-export const SignIn = ({ onSignIn }: SignInProps) => {
+export const SignIn = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -19,7 +15,6 @@ export const SignIn = ({ onSignIn }: SignInProps) => {
       return;
     }
     createSession();
-    onSignIn();
   };
 
   return (

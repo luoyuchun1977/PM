@@ -1,21 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import { SignIn } from "@/components/SignIn";
-import { clearSession, isAuthenticated } from "@/lib/auth";
+import { clearSession, isAuthenticated, subscribe } from "@/lib/auth";
 
 export default function Home() {
-  const [authenticated, setAuthenticated] = useState(isAuthenticated);
+  // The server snapshot is null: the static export renders nothing until the
+  // browser can read sessionStorage, so the first client render matches it.
+  const authenticated = useSyncExternalStore(subscribe, isAuthenticated, () => null);
 
-  const handleSignOut = () => {
-    clearSession();
-    setAuthenticated(false);
-  };
-
-  if (!authenticated) {
-    return <SignIn onSignIn={() => setAuthenticated(true)} />;
-  }
-
-  return <KanbanBoard onSignOut={handleSignOut} />;
+  if (authenticated === null) return null;
+  if (!authenticated) return <SignIn />;
+  return <KanbanBoard onSignOut={clearSession} />;
 }
