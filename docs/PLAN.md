@@ -212,3 +212,18 @@
 - [x] The AI can create, edit, move, or delete cards only through validated structured actions.
 - [x] The board refreshes automatically after accepted AI updates.
 - [x] End-to-end tests pass in the Docker app.
+
+---
+
+## Part 11: Accounts and multiple boards
+
+- [x] Real accounts: register, sign in/out, change password, delete account (scrypt hashes, server-side sessions).
+- [x] All board and chat routes require a session and check board ownership.
+- [x] Many boards per user: list, create, switch, rename, delete.
+- [x] Migrate existing v1 databases in place (schema versioning with `PRAGMA user_version`).
+- [x] Frontend: sign-in/registration, board menu in the header, account dialog.
+
+**Tests**
+- [x] Backend: auth flows, session expiry and logout, user isolation on every board route, board CRUD, migration from a v1 database.
+- [x] Frontend unit: session store, API client, sign-in/registration, workspace and board menu, account dialog.
+- [x] E2E: each test uses its own account; registration, password change, account deletion, board management, cross-user isolation.

@@ -1,4 +1,8 @@
-export const AUTH_SESSION_KEY = "pm-authenticated";
+// The signed-in session (server token + username), kept in sessionStorage and
+// exposed as an external store for useSyncExternalStore.
+export type Session = { token: string; username: string };
+
+export const SESSION_KEY = "pm-session";
 
 const listeners = new Set<() => void>();
 
@@ -11,18 +15,29 @@ export const subscribe = (listener: () => void) => {
   };
 };
 
-export const isAuthenticated = () =>
-  sessionStorage.getItem(AUTH_SESSION_KEY) === "true";
+// getSession must return the same object while the stored value is unchanged.
+let cachedRaw: string | null = null;
+let cachedSession: Session | null = null;
 
-export const signIn = (username: string, password: string) =>
-  username === "user" && password === "password";
+export const getSession = (): Session | null => {
+  const raw = sessionStorage.getItem(SESSION_KEY);
+  if (raw !== cachedRaw) {
+    cachedRaw = raw;
+    try {
+      cachedSession = raw ? (JSON.parse(raw) as Session) : null;
+    } catch {
+      cachedSession = null;
+    }
+  }
+  return cachedSession;
+};
 
-export const createSession = () => {
-  sessionStorage.setItem(AUTH_SESSION_KEY, "true");
+export const saveSession = (session: Session) => {
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
   notify();
 };
 
 export const clearSession = () => {
-  sessionStorage.removeItem(AUTH_SESSION_KEY);
+  sessionStorage.removeItem(SESSION_KEY);
   notify();
 };

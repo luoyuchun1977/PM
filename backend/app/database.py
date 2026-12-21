@@ -6,6 +6,8 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+from app.security import hash_password
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DATABASE_PATH = BASE_DIR / "data" / "pm.db"
@@ -53,89 +55,151 @@ def new_id(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4().hex}"
 
 
+SCHEMA_VERSION = 2
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS boards (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS columns (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    title TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(board_id, role),
+    UNIQUE(board_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS cards (
+    id TEXT PRIMARY KEY,
+    board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+    column_id TEXT NOT NULL REFERENCES columns(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '',
+    position INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(column_id, position)
+);
+
+CREATE INDEX IF NOT EXISTS boards_user_id ON boards(user_id);
+CREATE INDEX IF NOT EXISTS sessions_user_id ON sessions(user_id);
+"""
+
+# Version 1 (the single-board MVP) had no password_hash or sessions and allowed
+# one board per user (boards.user_id UNIQUE).
+MIGRATE_V1_TO_V2 = """
+ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT '';
+CREATE TABLE boards_v2 (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+INSERT INTO boards_v2 SELECT id, user_id, title, created_at, updated_at FROM boards;
+DROP TABLE boards;
+ALTER TABLE boards_v2 RENAME TO boards;
+"""
+
+DEMO_USERNAME = "user"
+DEMO_PASSWORD = "password"
+
+
+def migrate() -> None:
+    """Bring an existing database up to SCHEMA_VERSION.
+
+    Runs on its own connection with foreign keys off (the sqlite default), so
+    rebuilding a table does not cascade-delete the rows that reference it."""
+    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(DATABASE_PATH)
+    try:
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        has_users = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'"
+        ).fetchone()
+        if has_users and version < 2:
+            connection.executescript(f"BEGIN; {MIGRATE_V1_TO_V2} COMMIT;")
+        connection.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
+    finally:
+        connection.close()
+
+
 def initialize_database() -> None:
+    migrate()
     with transaction() as connection:
-        connection.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id TEXT PRIMARY KEY,
-                username TEXT NOT NULL UNIQUE,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS boards (
-                id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
-                title TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS columns (
-                id TEXT PRIMARY KEY,
-                board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
-                role TEXT NOT NULL,
-                title TEXT NOT NULL,
-                position INTEGER NOT NULL,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                UNIQUE(board_id, role),
-                UNIQUE(board_id, position)
-            );
-
-            CREATE TABLE IF NOT EXISTS cards (
-                id TEXT PRIMARY KEY,
-                board_id TEXT NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
-                column_id TEXT NOT NULL REFERENCES columns(id) ON DELETE CASCADE,
-                title TEXT NOT NULL,
-                details TEXT NOT NULL DEFAULT '',
-                position INTEGER NOT NULL,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                UNIQUE(column_id, position)
-            );
-            """
-        )
-        seed_demo_board(connection, "user")
+        seed_demo_user(connection)
 
 
-def seed_demo_board(connection: sqlite3.Connection, username: str) -> None:
-    """Create the user and their demo board if missing. IDs are unique per board."""
+def seed_demo_user(connection: sqlite3.Connection) -> None:
+    """Make sure the demo account exists and has a password."""
     now = utc_now()
     user = connection.execute(
-        "SELECT id FROM users WHERE username = ?", (username,)
+        "SELECT id, password_hash FROM users WHERE username = ?", (DEMO_USERNAME,)
     ).fetchone()
-    if user:
-        user_id = user["id"]
-    else:
+    if not user:
         user_id = str(uuid.uuid4())
         connection.execute(
-            "INSERT INTO users (id, username, created_at, updated_at) VALUES (?, ?, ?, ?)",
-            (user_id, username, now, now),
+            "INSERT INTO users (id, username, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            (user_id, DEMO_USERNAME, hash_password(DEMO_PASSWORD), now, now),
+        )
+        create_board(connection, user_id, "Kanban Studio", demo_cards=True)
+    elif not user["password_hash"]:
+        # Migrated from the MVP, where the password lived in the frontend.
+        connection.execute(
+            "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?",
+            (hash_password(DEMO_PASSWORD), now, user["id"]),
         )
 
-    if connection.execute("SELECT 1 FROM boards WHERE user_id = ?", (user_id,)).fetchone():
-        return
 
+def create_board(
+    connection: sqlite3.Connection, user_id: str, title: str, demo_cards: bool = False
+) -> str:
+    """Create a board with the standard columns (and optionally the demo cards)."""
+    now = utc_now()
     board_id = str(uuid.uuid4())
     connection.execute(
-        "INSERT INTO boards (id, user_id, title, created_at, updated_at) VALUES (?, ?, 'Kanban Studio', ?, ?)",
-        (board_id, user_id, now, now),
+        "INSERT INTO boards (id, user_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+        (board_id, user_id, title, now, now),
     )
 
     column_ids = {}
-    for position, (role, title) in enumerate(DEMO_COLUMNS):
+    for position, (role, column_title) in enumerate(DEMO_COLUMNS):
         column_ids[role] = new_id("col")
         connection.execute(
             "INSERT INTO columns (id, board_id, role, title, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (column_ids[role], board_id, role, title, position, now, now),
+            (column_ids[role], board_id, role, column_title, position, now, now),
         )
 
-    positions = {role: 0 for role in column_ids}
-    for role, title, details in DEMO_CARDS:
-        connection.execute(
-            "INSERT INTO cards (id, board_id, column_id, title, details, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (new_id("card"), board_id, column_ids[role], title, details, positions[role], now, now),
-        )
-        positions[role] += 1
+    if demo_cards:
+        positions = {role: 0 for role in column_ids}
+        for role, card_title, details in DEMO_CARDS:
+            connection.execute(
+                "INSERT INTO cards (id, board_id, column_id, title, details, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (new_id("card"), board_id, column_ids[role], card_title, details, positions[role], now, now),
+            )
+            positions[role] += 1
+    return board_id

@@ -6,6 +6,34 @@ from pydantic import BaseModel, Field, StringConstraints
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Details = Annotated[str, StringConstraints(strip_whitespace=True)]
+Username = Annotated[
+    str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9_.-]{3,32}$")
+]
+Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
+
+
+class CredentialsRequest(BaseModel):
+    username: Username
+    password: Password
+
+
+class LoginRequest(BaseModel):
+    # No format rules on login: a wrong value is just a failed sign-in.
+    username: str
+    password: str
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: Password
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str
+
+
+class BoardRequest(BaseModel):
+    title: Title
 
 
 class RenameColumnRequest(BaseModel):

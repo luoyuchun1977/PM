@@ -3,6 +3,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import type { Card } from "@/lib/kanban";
+import { CheckIcon, PencilIcon, TrashIcon } from "@/components/icons";
 
 type KanbanCardProps = {
   card: Card;
@@ -39,61 +40,78 @@ export const KanbanCard = ({ card, onDelete, onEdit }: KanbanCardProps) => {
       ref={setNodeRef}
       style={style}
       className={clsx(
-        "rounded-2xl border border-transparent bg-white px-4 py-4 shadow-[0_12px_24px_rgba(3,33,71,0.08)]",
-        "transition-all duration-150",
-        isDragging && "opacity-60 shadow-[0_18px_32px_rgba(3,33,71,0.16)]"
+        "group relative shrink-0 cursor-grab rounded-xl border border-[var(--stroke)] bg-white p-3 shadow-[0_2px_6px_rgba(3,33,71,0.06)]",
+        "transition-[border-color,box-shadow,opacity] duration-150 hover:border-[var(--primary-blue)]/40 hover:shadow-[0_8px_18px_rgba(3,33,71,0.1)]",
+        isDragging && "opacity-40"
       )}
       {...attributes}
       {...listeners}
       data-testid={`card-${card.id}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        {isEditing ? (
-          <form className="w-full space-y-2" onSubmit={handleSubmit}>
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              aria-label="Card title"
-              className="w-full rounded-lg border border-[var(--stroke)] px-3 py-2 text-sm font-semibold"
-            />
-            <textarea
-              value={details}
-              onChange={(event) => setDetails(event.target.value)}
-              aria-label="Card details"
-              className="w-full rounded-lg border border-[var(--stroke)] px-3 py-2 text-sm"
-              rows={3}
-            />
-            <div className="flex gap-2">
-              <button type="submit" className="text-xs font-semibold text-[var(--primary-blue)]">Save</button>
-              <button type="button" onClick={() => setIsEditing(false)} className="text-xs font-semibold text-[var(--gray-text)]">Cancel</button>
-            </div>
-          </form>
-        ) : (
-          <>
-            <div>
-              <h4 className="font-display text-base font-semibold text-[var(--navy-dark)]">
-                {card.title}
-              </h4>
-              <p className="mt-2 text-sm leading-6 text-[var(--gray-text)]">
-                {card.details}
-              </p>
-            </div>
-            <div className="flex flex-col items-end gap-1">
-              <button type="button" onClick={startEditing} className="text-xs font-semibold text-[var(--primary-blue)]" aria-label={`Edit ${card.title}`}>
-                Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => onDelete(card.id)}
-                className="rounded-full border border-transparent px-2 py-1 text-xs font-semibold text-[var(--gray-text)] transition hover:border-[var(--stroke)] hover:text-[var(--navy-dark)]"
-                aria-label={`Delete ${card.title}`}
-              >
-                Remove
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+      {isEditing ? (
+        <form className="space-y-2" onSubmit={handleSubmit}>
+          <input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            aria-label="Card title"
+            className="w-full rounded-lg border border-[var(--stroke)] px-2.5 py-1.5 text-sm font-semibold text-[var(--navy-dark)] outline-none focus:border-[var(--primary-blue)]"
+          />
+          <textarea
+            value={details}
+            onChange={(event) => setDetails(event.target.value)}
+            aria-label="Card details"
+            className="w-full resize-none rounded-lg border border-[var(--stroke)] px-2.5 py-1.5 text-sm text-[var(--navy-dark)] outline-none focus:border-[var(--primary-blue)]"
+            rows={3}
+          />
+          <div className="flex justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setIsEditing(false)}
+              className="rounded-full px-3 py-1 text-xs font-semibold text-[var(--gray-text)] transition hover:bg-[var(--surface)] hover:text-[var(--navy-dark)]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--secondary-purple)] px-3 py-1 text-xs font-semibold text-white transition hover:brightness-110"
+            >
+              <CheckIcon className="h-3.5 w-3.5" />
+              Save
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <h4 className="break-words font-display text-sm font-semibold leading-5 text-[var(--navy-dark)]">
+            {card.title}
+          </h4>
+          <div className="absolute right-1.5 top-1.5 flex rounded-lg border border-[var(--stroke)] bg-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+            <button
+              type="button"
+              onClick={startEditing}
+              className="rounded-l-lg p-1.5 text-[var(--gray-text)] transition hover:bg-[var(--surface)] hover:text-[var(--primary-blue)]"
+              aria-label={`Edit ${card.title}`}
+              title="Edit"
+            >
+              <PencilIcon className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(card.id)}
+              className="rounded-r-lg p-1.5 text-[var(--gray-text)] transition hover:bg-red-50 hover:text-red-600"
+              aria-label={`Delete ${card.title}`}
+              title="Delete"
+            >
+              <TrashIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          {card.details ? (
+            <p className="mt-1 break-words text-sm leading-5 text-[var(--gray-text)]">
+              {card.details}
+            </p>
+          ) : null}
+        </>
+      )}
     </article>
   );
 };

@@ -8,7 +8,8 @@ vi.mock("@/lib/board-api", () => ({
   getBoard: vi.fn(async () => initialData),
   sendChatMessage: vi.fn(async () => ({ reply: "No changes.", actions: [], board: initialData })),
   renameColumn: vi.fn(async () => initialData),
-  createCard: vi.fn(async (_columnId: string, title: string, details: string) => ({
+  createCard: vi.fn(async (_boardId: string, _columnId: string, title: string, details: string) => ({
+    ...initialData,
     columns: initialData.columns.map((column, index) =>
       index === 0
         ? { ...column, cardIds: [...column.cardIds, "test-card"] }
@@ -21,6 +22,7 @@ vi.mock("@/lib/board-api", () => ({
   })),
   editCard: vi.fn(async () => initialData),
   deleteCard: vi.fn(async () => ({
+    ...initialData,
     columns: initialData.columns.map((column) => ({
       ...column,
       cardIds: column.cardIds.filter((id) => id !== "test-card"),
@@ -37,12 +39,12 @@ const getFirstColumn = async () =>
 
 describe("KanbanBoard", () => {
   it("renders five columns", async () => {
-    render(<KanbanBoard />);
+    render(<KanbanBoard boardId="board-1" />);
     expect(await screen.findAllByTestId(/column-/i)).toHaveLength(5);
   });
 
   it("renames a column", async () => {
-    render(<KanbanBoard />);
+    render(<KanbanBoard boardId="board-1" />);
     const column = await getFirstColumn();
     const input = within(column).getByLabelText("Column title");
     await userEvent.clear(input);
@@ -51,7 +53,7 @@ describe("KanbanBoard", () => {
   });
 
   it("adds and removes a card", async () => {
-    render(<KanbanBoard />);
+    render(<KanbanBoard boardId="board-1" />);
     const column = await getFirstColumn();
     const addButton = within(column).getByRole("button", {
       name: /add a card/i,
@@ -76,19 +78,25 @@ describe("KanbanBoard", () => {
   });
 
   it("edits a card", async () => {
-    render(<KanbanBoard />);
+    render(<KanbanBoard boardId="board-1" />);
     const card = await screen.findByTestId("card-card-1");
     await userEvent.click(within(card).getByRole("button", { name: /edit align roadmap themes/i }));
     const titleInput = within(card).getByLabelText("Card title");
     await userEvent.clear(titleInput);
     await userEvent.type(titleInput, "Updated roadmap");
     await userEvent.click(within(card).getByRole("button", { name: "Save" }));
+    expect(boardApi.editCard).toHaveBeenCalledWith(
+      "board-1",
+      "card-1",
+      "Updated roadmap",
+      "Draft quarterly themes with impact statements and metrics."
+    );
     expect(within(card).getByText("Align roadmap themes")).toBeInTheDocument();
   });
 
   it("keeps the board and reloads it when a change fails", async () => {
     vi.mocked(boardApi.renameColumn).mockRejectedValueOnce(new Error("422"));
-    render(<KanbanBoard />);
+    render(<KanbanBoard boardId="board-1" />);
     const column = await getFirstColumn();
     await userEvent.clear(within(column).getByLabelText("Column title"));
     await userEvent.tab();

@@ -1,4 +1,12 @@
-BOARD = "/api/users/user/board"
+def bearer(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def register(client, username: str, password: str = "secret-pass") -> dict:
+    """Register a user and return auth headers for them."""
+    response = client.post("/api/auth/register", json={"username": username, "password": password})
+    assert response.status_code == 201, response.text
+    return bearer(response.json()["token"])
 
 
 def column_id(board: dict, title: str) -> str:

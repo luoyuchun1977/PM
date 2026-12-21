@@ -6,12 +6,14 @@ import {
   type ChatMessage,
 } from "@/lib/board-api";
 import type { BoardData } from "@/lib/kanban";
+import { SendIcon } from "@/components/icons";
 
 type ChatSidebarProps = {
+  boardId: string;
   onBoardUpdate: (board: BoardData) => void;
 };
 
-export const ChatSidebar = ({ onBoardUpdate }: ChatSidebarProps) => {
+export const ChatSidebar = ({ boardId, onBoardUpdate }: ChatSidebarProps) => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
@@ -37,7 +39,7 @@ export const ChatSidebar = ({ onBoardUpdate }: ChatSidebarProps) => {
     setError("");
 
     try {
-      const response = await sendChatMessage(trimmedQuestion, history);
+      const response = await sendChatMessage(boardId, trimmedQuestion, history);
       setMessages((current) => [
         ...current,
         { role: "assistant", content: response.reply },
@@ -56,32 +58,32 @@ export const ChatSidebar = ({ onBoardUpdate }: ChatSidebarProps) => {
 
   return (
     <aside
-      className="flex h-[calc(100vh-6rem)] min-h-[520px] flex-col rounded-[32px] border border-[var(--stroke)] bg-white/90 shadow-[var(--shadow)] backdrop-blur"
+      className="flex h-[600px] w-full shrink-0 flex-col rounded-2xl border border-[var(--stroke)] bg-white/90 shadow-[var(--shadow)] backdrop-blur lg:h-full lg:w-[300px] xl:w-[320px] 2xl:w-[400px]"
       aria-label="AI chat"
     >
-      <div className="border-b border-[var(--stroke)] px-5 py-5">
-        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--gray-text)]">
+      <div className="border-b border-[var(--stroke)] px-4 py-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.25em] text-[var(--gray-text)]">
           AI Assistant
         </p>
-        <h2 className="mt-2 font-display text-xl font-semibold text-[var(--navy-dark)]">
+        <h2 className="font-display text-lg font-semibold text-[var(--navy-dark)]">
           Board chat
         </h2>
       </div>
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-4" aria-live="polite">
         {messages.map((message, index) => (
           <div
             key={`${message.role}-${index}`}
             className={
               message.role === "user"
-                ? "ml-8 rounded-2xl bg-[var(--secondary-purple)] px-4 py-3 text-sm text-white"
-                : "mr-8 rounded-2xl border border-[var(--stroke)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--navy-dark)]"
+                ? "max-w-[85%] self-end whitespace-pre-wrap rounded-2xl rounded-br-md bg-[var(--secondary-purple)] px-3.5 py-2 text-sm text-white"
+                : "max-w-[85%] self-start whitespace-pre-wrap rounded-2xl rounded-bl-md border border-[var(--stroke)] bg-[var(--surface)] px-3.5 py-2 text-sm text-[var(--navy-dark)]"
             }
           >
             {message.content}
           </div>
         ))}
         {loading ? (
-          <div className="mr-8 rounded-2xl border border-[var(--stroke)] px-4 py-3 text-sm text-[var(--gray-text)]">
+          <div className="self-start rounded-2xl rounded-bl-md border border-[var(--stroke)] px-3.5 py-2 text-sm text-[var(--gray-text)]">
             Thinking...
           </div>
         ) : null}
@@ -91,25 +93,29 @@ export const ChatSidebar = ({ onBoardUpdate }: ChatSidebarProps) => {
           </p>
         ) : null}
       </div>
-      <form onSubmit={handleSubmit} className="border-t border-[var(--stroke)] p-4">
+      <form onSubmit={handleSubmit} className="border-t border-[var(--stroke)] p-3">
         <label className="sr-only" htmlFor="chat-question">
           Ask the AI
         </label>
-        <textarea
-          id="chat-question"
-          value={question}
-          onChange={(event) => setQuestion(event.target.value)}
-          placeholder="Ask about or change the board..."
-          rows={3}
-          className="w-full resize-none rounded-2xl border border-[var(--stroke)] bg-white px-4 py-3 text-sm text-[var(--navy-dark)] outline-none focus:border-[var(--primary-blue)]"
-        />
-        <button
-          type="submit"
-          disabled={loading || !question.trim()}
-          className="mt-3 w-full rounded-full bg-[var(--primary-blue)] px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Send
-        </button>
+        <div className="flex items-end gap-2 rounded-2xl border border-[var(--stroke)] bg-white p-2 transition focus-within:border-[var(--primary-blue)]">
+          <textarea
+            id="chat-question"
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            placeholder="Ask about or change the board..."
+            rows={2}
+            className="min-w-0 flex-1 resize-none bg-transparent px-1.5 py-1 text-sm text-[var(--navy-dark)] outline-none"
+          />
+          <button
+            type="submit"
+            disabled={loading || !question.trim()}
+            aria-label="Send"
+            title="Send"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--primary-blue)] text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <SendIcon />
+          </button>
+        </div>
       </form>
     </aside>
   );

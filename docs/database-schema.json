@@ -1,6 +1,7 @@
 {
   "database": "SQLite",
   "file": "backend/data/pm.db",
+  "schemaVersion": 2,
   "tables": {
     "users": {
       "primaryKey": "id",
@@ -21,12 +22,114 @@
         "updated_at": {
           "type": "TEXT",
           "required": true
+        },
+        "password_hash": {
+          "type": "TEXT",
+          "required": true,
+          "default": "''"
+        }
+      }
+    },
+    "columns": {
+      "primaryKey": "id",
+      "unique": [
+        [
+          "board_id",
+          "position"
+        ],
+        [
+          "board_id",
+          "role"
+        ]
+      ],
+      "columns": {
+        "id": {
+          "type": "TEXT",
+          "required": true
+        },
+        "board_id": {
+          "type": "TEXT",
+          "required": true,
+          "references": "boards.id",
+          "onDelete": "CASCADE"
+        },
+        "role": {
+          "type": "TEXT",
+          "required": true
+        },
+        "title": {
+          "type": "TEXT",
+          "required": true
+        },
+        "position": {
+          "type": "INTEGER",
+          "required": true
+        },
+        "created_at": {
+          "type": "TEXT",
+          "required": true
+        },
+        "updated_at": {
+          "type": "TEXT",
+          "required": true
+        }
+      }
+    },
+    "cards": {
+      "primaryKey": "id",
+      "unique": [
+        [
+          "column_id",
+          "position"
+        ]
+      ],
+      "columns": {
+        "id": {
+          "type": "TEXT",
+          "required": true
+        },
+        "board_id": {
+          "type": "TEXT",
+          "required": true,
+          "references": "boards.id",
+          "onDelete": "CASCADE"
+        },
+        "column_id": {
+          "type": "TEXT",
+          "required": true,
+          "references": "columns.id",
+          "onDelete": "CASCADE"
+        },
+        "title": {
+          "type": "TEXT",
+          "required": true
+        },
+        "details": {
+          "type": "TEXT",
+          "required": true,
+          "default": "''"
+        },
+        "position": {
+          "type": "INTEGER",
+          "required": true
+        },
+        "created_at": {
+          "type": "TEXT",
+          "required": true
+        },
+        "updated_at": {
+          "type": "TEXT",
+          "required": true
         }
       }
     },
     "boards": {
       "primaryKey": "id",
-      "unique": ["user_id"],
+      "indexes": [
+        [
+          "user_id"
+        ]
+      ],
       "columns": {
         "id": {
           "type": "TEXT",
@@ -52,107 +155,33 @@
         }
       }
     },
-    "columns": {
-      "primaryKey": "id",
-      "unique": [["board_id", "role"], ["board_id", "position"]],
+    "sessions": {
+      "primaryKey": "token_hash",
+      "indexes": [
+        [
+          "user_id"
+        ]
+      ],
       "columns": {
-        "id": {
+        "token_hash": {
           "type": "TEXT",
           "required": true
         },
-        "board_id": {
+        "user_id": {
           "type": "TEXT",
           "required": true,
-          "references": "boards.id",
+          "references": "users.id",
           "onDelete": "CASCADE"
-        },
-        "role": {
-          "type": "TEXT",
-          "required": true,
-          "values": ["backlog", "discovery", "progress", "review", "done"]
-        },
-        "title": {
-          "type": "TEXT",
-          "required": true
-        },
-        "position": {
-          "type": "INTEGER",
-          "required": true
         },
         "created_at": {
           "type": "TEXT",
           "required": true
         },
-        "updated_at": {
-          "type": "TEXT",
-          "required": true
-        }
-      }
-    },
-    "cards": {
-      "primaryKey": "id",
-      "unique": [["column_id", "position"]],
-      "columns": {
-        "id": {
-          "type": "TEXT",
-          "required": true
-        },
-        "board_id": {
-          "type": "TEXT",
-          "required": true,
-          "references": "boards.id",
-          "onDelete": "CASCADE"
-        },
-        "column_id": {
-          "type": "TEXT",
-          "required": true,
-          "references": "columns.id",
-          "onDelete": "CASCADE"
-        },
-        "title": {
-          "type": "TEXT",
-          "required": true
-        },
-        "details": {
-          "type": "TEXT",
-          "required": true,
-          "default": ""
-        },
-        "position": {
-          "type": "INTEGER",
-          "required": true
-        },
-        "created_at": {
-          "type": "TEXT",
-          "required": true
-        },
-        "updated_at": {
+        "expires_at": {
           "type": "TEXT",
           "required": true
         }
       }
     }
-  },
-  "relationships": [
-    {
-      "from": "users.id",
-      "to": "boards.user_id",
-      "cardinality": "one-to-one"
-    },
-    {
-      "from": "boards.id",
-      "to": "columns.board_id",
-      "cardinality": "one-to-many"
-    },
-    {
-      "from": "boards.id",
-      "to": "cards.board_id",
-      "cardinality": "one-to-many"
-    },
-    {
-      "from": "columns.id",
-      "to": "cards.column_id",
-      "cardinality": "one-to-many"
-    }
-  ]
+  }
 }

@@ -18,22 +18,22 @@ import * as boardApi from "@/lib/board-api";
 import { ChatSidebar } from "@/components/ChatSidebar";
 
 type KanbanBoardProps = {
-  onSignOut?: () => void;
+  boardId: string;
 };
 
-export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
-  const [board, setBoard] = useState<BoardData>({ columns: [], cards: {} });
+export const KanbanBoard = ({ boardId }: KanbanBoardProps) => {
+  const [board, setBoard] = useState<BoardData>({ id: boardId, title: "", columns: [], cards: {} });
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    boardApi.getBoard()
+    boardApi.getBoard(boardId)
       .then(setBoard)
       .catch(() => setLoadError("Unable to load the board."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [boardId]);
 
   // Apply a board mutation. On failure, show the message and reload the
   // server's board so the UI drops any optimistic or unsaved local change.
@@ -45,7 +45,7 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
       })
       .catch(() => {
         setError(message);
-        return boardApi.getBoard().then(setBoard);
+        return boardApi.getBoard(boardId).then(setBoard);
       })
       .catch(() => setError("Unable to refresh the board."));
 
@@ -81,7 +81,7 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
     if (!targetColumn) return;
     const position = targetColumn.cardIds.indexOf(active.id as string);
     mutate(
-      boardApi.moveCardApi(active.id as string, targetColumn.id, position),
+      boardApi.moveCardApi(boardId, active.id as string, targetColumn.id, position),
       "Unable to move the card."
     );
   };
@@ -96,111 +96,68 @@ export const KanbanBoard = ({ onSignOut }: KanbanBoardProps) => {
   };
 
   const handleRenameColumnBlur = (columnId: string, title: string) =>
-    mutate(boardApi.renameColumn(columnId, title), "Unable to rename the column.");
+    mutate(boardApi.renameColumn(boardId, columnId, title), "Unable to rename the column.");
 
   const handleAddCard = (columnId: string, title: string, details: string) =>
-    mutate(boardApi.createCard(columnId, title, details), "Unable to create the card.");
+    mutate(boardApi.createCard(boardId, columnId, title, details), "Unable to create the card.");
 
   const handleDeleteCard = (columnId: string, cardId: string) =>
-    mutate(boardApi.deleteCard(cardId), "Unable to delete the card.");
+    mutate(boardApi.deleteCard(boardId, cardId), "Unable to delete the card.");
 
   const handleEditCard = (cardId: string, title: string, details: string) =>
-    mutate(boardApi.editCard(cardId, title, details), "Unable to edit the card.");
+    mutate(boardApi.editCard(boardId, cardId, title, details), "Unable to edit the card.");
 
   const activeCard = activeCardId ? cardsById[activeCardId] : null;
 
   return (
-    <div className="relative overflow-hidden">
-      <div className="pointer-events-none absolute left-0 top-0 h-[420px] w-[420px] -translate-x-1/3 -translate-y-1/3 rounded-full bg-[radial-gradient(circle,_rgba(32,157,215,0.25)_0%,_rgba(32,157,215,0.05)_55%,_transparent_70%)]" />
-      <div className="pointer-events-none absolute bottom-0 right-0 h-[520px] w-[520px] translate-x-1/4 translate-y-1/4 rounded-full bg-[radial-gradient(circle,_rgba(117,57,145,0.18)_0%,_rgba(117,57,145,0.05)_55%,_transparent_75%)]" />
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {loadError || error ? (
+        <p
+          role="alert"
+          className="mx-4 mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 lg:mx-6"
+        >
+          {loadError || error}
+        </p>
+      ) : null}
 
-      <main className="relative mx-auto flex min-h-screen max-w-[1500px] flex-col gap-10 px-6 pb-16 pt-12">
-        <header className="flex flex-col gap-6 rounded-[32px] border border-[var(--stroke)] bg-white/80 p-8 shadow-[var(--shadow)] backdrop-blur">
-          <div className="flex flex-wrap items-start justify-between gap-6">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[var(--gray-text)]">
-                Single Board Kanban
-              </p>
-              <h1 className="mt-3 font-display text-4xl font-semibold text-[var(--navy-dark)]">
-                Kanban Studio
-              </h1>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-[var(--gray-text)]">
-                Keep momentum visible. Rename columns, drag cards between stages,
-                and capture quick notes without getting buried in settings.
-              </p>
-            </div>
-            <div className="flex items-start gap-3">
-              <div className="rounded-2xl border border-[var(--stroke)] bg-[var(--surface)] px-5 py-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[var(--gray-text)]">
-                  Focus
-                </p>
-                <p className="mt-2 text-lg font-semibold text-[var(--primary-blue)]">
-                  One board. Five columns. Zero clutter.
-                </p>
-              </div>
-              {onSignOut ? (
-                <button
-                  type="button"
-                  onClick={onSignOut}
-                  className="rounded-full border border-[var(--stroke)] px-4 py-3 text-sm font-semibold text-[var(--navy-dark)] transition hover:border-[var(--primary-blue)]"
-                >
-                  Sign out
-                </button>
-              ) : null}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            {board.columns.map((column) => (
-              <div
-                key={column.id}
-                className="flex items-center gap-2 rounded-full border border-[var(--stroke)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--navy-dark)]"
-              >
-                <span className="h-2 w-2 rounded-full bg-[var(--accent-yellow)]" />
-                {column.title}
-              </div>
-            ))}
-          </div>
-        </header>
-
+      <main className="relative flex min-h-0 flex-1 flex-col gap-4 p-4 lg:flex-row lg:p-6">
         {loading ? (
           <p className="text-sm font-semibold text-[var(--gray-text)]">Loading board...</p>
         ) : null}
-        {loadError || error ? (
-          <p role="alert" className="text-sm font-semibold text-red-700">{loadError || error}</p>
-        ) : null}
-
         {!loading && !loadError ? (
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <>
             <DndContext
-          sensors={sensors}
-          collisionDetection={closestCorners}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
+              sensors={sensors}
+              collisionDetection={closestCorners}
+              onDragStart={handleDragStart}
+              onDragEnd={handleDragEnd}
             >
-            <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-              {board.columns.map((column) => (
-                <KanbanColumn
-                  key={column.id}
-                  column={column}
-                  cards={column.cardIds.map((cardId) => board.cards[cardId]).filter(Boolean)}
-                  onRename={handleRenameColumn}
-                  onAddCard={handleAddCard}
-                  onDeleteCard={handleDeleteCard}
-                  onEditCard={handleEditCard}
-                  onRenameBlur={handleRenameColumnBlur}
-                />
-              ))}
-            </section>
-            <DragOverlay>
-              {activeCard ? (
-                <div className="w-[260px]">
-                  <KanbanCardPreview card={activeCard} />
-                </div>
-              ) : null}
-            </DragOverlay>
+              <div className="min-h-0 min-w-0 flex-1 overflow-x-auto">
+                <section className="grid h-full grid-cols-[repeat(5,minmax(180px,1fr))] gap-3">
+                  {board.columns.map((column) => (
+                    <KanbanColumn
+                      key={column.id}
+                      column={column}
+                      cards={column.cardIds.map((cardId) => board.cards[cardId]).filter(Boolean)}
+                      onRename={handleRenameColumn}
+                      onAddCard={handleAddCard}
+                      onDeleteCard={handleDeleteCard}
+                      onEditCard={handleEditCard}
+                      onRenameBlur={handleRenameColumnBlur}
+                    />
+                  ))}
+                </section>
+              </div>
+              <DragOverlay>
+                {activeCard ? (
+                  <div className="w-[260px] rotate-2">
+                    <KanbanCardPreview card={activeCard} />
+                  </div>
+                ) : null}
+              </DragOverlay>
             </DndContext>
-            <ChatSidebar onBoardUpdate={setBoard} />
-          </div>
+            <ChatSidebar boardId={boardId} onBoardUpdate={setBoard} />
+          </>
         ) : null}
       </main>
     </div>

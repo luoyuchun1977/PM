@@ -12,26 +12,50 @@ from app.database import new_id, transaction, utc_now
 Change = Callable[[sqlite3.Connection, str], None]
 
 
-def update_board(username: str, change: Change | None = None) -> dict:
-    """Apply an optional change to the user's board in one transaction and return the board."""
+def update_board(user_id: str, board_id: str, change: Change | None = None) -> dict:
+    """Apply an optional change to one of the user's boards in a single transaction
+    and return the board."""
     with transaction() as connection:
-        board_id = get_board_id(connection, username)
+        require_board(connection, user_id, board_id)
         if change:
             change(connection, board_id)
         return read_board(connection, board_id)
 
 
-def get_board_id(connection: sqlite3.Connection, username: str) -> str:
-    row = connection.execute(
-        "SELECT boards.id FROM boards JOIN users ON users.id = boards.user_id WHERE users.username = ?",
-        (username,),
-    ).fetchone()
-    if not row:
+def require_board(connection: sqlite3.Connection, user_id: str, board_id: str) -> None:
+    """404 unless the board exists and belongs to the user (no hint either way)."""
+    if not connection.execute(
+        "SELECT 1 FROM boards WHERE id = ? AND user_id = ?", (board_id, user_id)
+    ).fetchone():
         raise HTTPException(status_code=404, detail="Board not found")
-    return row["id"]
+
+
+def list_boards(connection: sqlite3.Connection, user_id: str) -> list[dict]:
+    rows = connection.execute(
+        """SELECT boards.id, boards.title, boards.created_at,
+                  (SELECT COUNT(*) FROM cards WHERE cards.board_id = boards.id) AS card_count
+           FROM boards WHERE user_id = ? ORDER BY boards.created_at, boards.rowid""",
+        (user_id,),
+    ).fetchall()
+    return [
+        {"id": row["id"], "title": row["title"], "createdAt": row["created_at"], "cardCount": row["card_count"]}
+        for row in rows
+    ]
+
+
+def rename_board(connection: sqlite3.Connection, board_id: str, title: str) -> None:
+    connection.execute(
+        "UPDATE boards SET title = ?, updated_at = ? WHERE id = ?", (title, utc_now(), board_id)
+    )
+
+
+def delete_board(connection: sqlite3.Connection, user_id: str, board_id: str) -> None:
+    require_board(connection, user_id, board_id)
+    connection.execute("DELETE FROM boards WHERE id = ?", (board_id,))
 
 
 def read_board(connection: sqlite3.Connection, board_id: str) -> dict:
+    board = connection.execute("SELECT id, title FROM boards WHERE id = ?", (board_id,)).fetchone()
     columns = connection.execute(
         "SELECT id, title FROM columns WHERE board_id = ? ORDER BY position", (board_id,)
     ).fetchall()
@@ -43,6 +67,8 @@ def read_board(connection: sqlite3.Connection, board_id: str) -> dict:
     for card in cards:
         card_ids[card["column_id"]].append(card["id"])
     return {
+        "id": board["id"],
+        "title": board["title"],
         "columns": [
             {"id": column["id"], "title": column["title"], "cardIds": card_ids[column["id"]]}
             for column in columns

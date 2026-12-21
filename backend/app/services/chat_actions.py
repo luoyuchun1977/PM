@@ -41,11 +41,11 @@ def apply_action(connection: sqlite3.Connection, board_id: str, action: ChatActi
         board.rename_column(connection, board_id, action.column_id, action.title)
 
 
-def apply_actions(username: str, actions: list[ChatAction]) -> dict:
+def apply_actions(user_id: str, board_id: str, actions: list[ChatAction]) -> dict:
     """Apply all actions in one transaction; any failure rolls back the batch."""
 
     def apply_all(connection: sqlite3.Connection, board_id: str) -> None:
         for action in actions:
             apply_action(connection, board_id, action)
 
-    return board.update_board(username, apply_all)
+    return board.update_board(user_id, board_id, apply_all)
